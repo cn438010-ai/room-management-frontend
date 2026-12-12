@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   LayoutDashboard, DoorOpen, FileText, Receipt, Users, Settings, Search,
   Bell, Plus, Pencil, Trash2, X, Menu, ChevronDown,
   TrendingUp, Wallet, CalendarDays, CheckCircle2, LogOut,
-  Building2, SlidersHorizontal, CreditCard, Wrench, Send, QrCode, Home, AlertCircle, Lock, User
+  Building2, SlidersHorizontal, CreditCard, Wrench, Send, QrCode, Home, Lock, User, RotateCcw, Check
 } from 'lucide-react';
 
 const initialRooms = [
@@ -25,9 +25,9 @@ const initialContracts = [
   { id: 3, user_id: 1, room_id: 6, tenant: 'Nguyễn Văn An', room: 'P302', start_date: '2025-05-01', end_date: '2026-04-30', deposit: 3200000, status: 'Đã kết thúc' }
 ];
 const initialInvoices = [
-  { id: 1, contract_id: 1, room: 'P101', tenant: 'Nguyễn Văn An', month: 10, year: 2026, room_price: 3000000, electricity_cost: 450000, water_cost: 120000, other_fees: 100000, total_amount: 3670000, status: 'Đã thanh toán' },
-  { id: 2, contract_id: 2, room: 'P201', tenant: 'Trần Thị Bình', month: 10, year: 2026, room_price: 2900000, electricity_cost: 520000, water_cost: 150000, other_fees: 0, total_amount: 3570000, status: 'Chưa thanh toán' },
-  { id: 3, contract_id: 1, room: 'P101', tenant: 'Nguyễn Văn An', month: 9, year: 2026, room_price: 3000000, electricity_cost: 410000, water_cost: 120000, other_fees: 50000, total_amount: 3580000, status: 'Đã thanh toán' }
+  { id: 1, contract_id: 1, room: 'P101', tenant: 'Nguyễn Văn An', month: 11, year: 2026, room_price: 3000000, electricity_cost: 480000, water_cost: 120000, other_fees: 100000, total_amount: 3700000, status: 'Chưa thanh toán' },
+  { id: 2, contract_id: 2, room: 'P201', tenant: 'Trần Thị Bình', month: 11, year: 2026, room_price: 2900000, electricity_cost: 520000, water_cost: 150000, other_fees: 0, total_amount: 3570000, status: 'Chưa thanh toán' },
+  { id: 3, contract_id: 1, room: 'P101', tenant: 'Nguyễn Văn An', month: 10, year: 2026, room_price: 3000000, electricity_cost: 450000, water_cost: 120000, other_fees: 100000, total_amount: 3670000, status: 'Đã thanh toán' }
 ];
 const initialIssues = [
   { id: 1, room: 'P101', tenant: 'Nguyễn Văn An', title: 'Đèn hành lang tầng 1 nhấp nháy', date: '10/11/2026', status: 'Đã xử lý' },
@@ -37,21 +37,39 @@ const initialIssues = [
 const money = n => new Intl.NumberFormat('vi-VN').format(Number(n || 0)) + ' đ';
 const date = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('vi-VN') : '—';
 
+// Hook tự động lưu & đồng bộ dữ liệu qua localStorage
+function useStickyState(defaultValue, key) {
+  const [value, setValue] = useState(() => {
+    try {
+      const stickyValue = window.localStorage.getItem(key);
+      return stickyValue !== null ? JSON.parse(stickyValue) : defaultValue;
+    } catch {
+      return defaultValue;
+    }
+  });
+
+  useEffect(() => {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
+
+  return [value, setValue];
+}
+
 function App() {
   const [user, setUser] = useState(null);
   const [page, setPage] = useState('Dashboard');
-  const [rooms, setRooms] = useState(initialRooms);
-  const [users, setUsers] = useState(initialUsers);
-  const [contracts, setContracts] = useState(initialContracts);
-  const [invoices, setInvoices] = useState(initialInvoices);
-  const [issues, setIssues] = useState(initialIssues);
+  const [rooms, setRooms] = useStickyState(initialRooms, 'roomly_rooms');
+  const [users, setUsers] = useStickyState(initialUsers, 'roomly_users');
+  const [contracts, setContracts] = useStickyState(initialContracts, 'roomly_contracts');
+  const [invoices, setInvoices] = useStickyState(initialInvoices, 'roomly_invoices');
+  const [issues, setIssues] = useStickyState(initialIssues, 'roomly_issues');
   const [query, setQuery] = useState('');
   const [modal, setModal] = useState(null);
   const [editing, setEditing] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toast, setToast] = useState('');
 
-  const notify = message => { setToast(message); setTimeout(() => setToast(''), 2600); };
+  const notify = message => { setToast(message); setTimeout(() => setToast(''), 2800); };
   const nav = [
     { label: 'Tổng quan', icon: LayoutDashboard, page: 'Dashboard' },
     { label: 'Phòng', icon: DoorOpen, page: 'Rooms' },
@@ -88,6 +106,22 @@ function App() {
     setIssues(issues.map(i => i.id === id ? { ...i, status } : i));
     notify(`Đã chuyển trạng thái sự cố sang "${status}".`);
   }
+  function updateInvoiceStatus(id, status) {
+    setInvoices(invoices.map(i => i.id === id ? { ...i, status } : i));
+    notify(status === 'Chờ xác nhận'
+      ? 'Đã gửi xác nhận chuyển khoản! Chờ Ban quản lý duyệt.'
+      : `Đã cập nhật hóa đơn sang "${status}".`);
+  }
+  function resetDemoData() {
+    if (window.confirm('Khôi phục toàn bộ dữ liệu mẫu ban đầu?')) {
+      setRooms(initialRooms);
+      setUsers(initialUsers);
+      setContracts(initialContracts);
+      setInvoices(initialInvoices);
+      setIssues(initialIssues);
+      notify('Đã khôi phục dữ liệu mẫu mặc định.');
+    }
+  }
 
   if (!user) {
     return <Login onLogin={(loggedInUser) => setUser(loggedInUser)} users={users} />;
@@ -103,6 +137,7 @@ function App() {
         rooms={rooms}
         issues={issues}
         onAddIssue={addIssue}
+        onPayInvoice={(id) => updateInvoiceStatus(id, 'Chờ xác nhận')}
         toast={toast}
         notify={notify}
       />
@@ -126,7 +161,7 @@ function App() {
       <nav>{nav.map(item => <button key={item.page} className={`nav-item ${page === item.page ? 'active' : ''}`} onClick={() => {setPage(item.page);setQuery('');setMobileOpen(false);}}><item.icon size={18}/><span>{item.label}</span>{page === item.page && <span className="active-dot"/>}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="help-card"><div className="help-icon">✦</div><b>Cần hỗ trợ?</b><p>Xem hướng dẫn sử dụng hệ thống quản lý.</p><button onClick={() => notify('Chức năng hỗ trợ sẽ được bổ sung.')}>Trung tâm trợ giúp <span>→</span></button></div>
-        <button className="nav-item"><Settings size={18}/><span>Cài đặt</span></button>
+        <button className="nav-item" onClick={resetDemoData}><RotateCcw size={18}/><span>Reset dữ liệu mẫu</span></button>
         <div className="profile" style={{ cursor: 'pointer' }} onClick={() => setUser(null)} title="Đăng xuất">
           <div className="avatar">AD</div>
           <div><b>{user.full_name}</b><small>Quản trị viên</small></div>
@@ -141,7 +176,7 @@ function App() {
         <div className="breadcrumb">Workspace <span>/</span> <b>{pageTitle}</b></div>
         <div className="top-actions">
           <div className="top-date"><CalendarDays size={15}/> Chủ nhật, 22/11/2026</div>
-          <button className="icon-btn" onClick={() => notify('Bạn không có thông báo mới.')}><Bell size={18}/><i/></button>
+          <button className="icon-btn" onClick={() => notify(`Có ${invoices.filter(i => i.status === 'Chờ xác nhận').length} hóa đơn chờ duyệt.`)}><Bell size={18}/><i/></button>
           <div className="top-avatar" style={{ cursor: 'pointer' }} onClick={() => setUser(null)} title="Đăng xuất">AD</div>
         </div>
       </header>
@@ -149,7 +184,7 @@ function App() {
         {page === 'Dashboard' && <Dashboard rooms={rooms} contracts={contracts} invoices={invoices} occupied={occupied} available={available} revenue={revenue} setPage={setPage}/>}
         {page === 'Rooms' && <Rooms rooms={filtered(rooms)} allRooms={rooms} onAdd={() => openCreate('room')} onEdit={r => openEdit('room',r)} onDelete={id => remove('room',id)} query={query} setQuery={setQuery}/>}
         {page === 'Contracts' && <Contracts contracts={filtered(contracts)} users={users} rooms={rooms} onAdd={() => openCreate('contract')} onEdit={r => openEdit('contract',r)} onDelete={id => remove('contract',id)} query={query} setQuery={setQuery}/>}
-        {page === 'Invoices' && <Invoices invoices={filtered(invoices)} onAdd={() => openCreate('invoice')} onEdit={r => openEdit('invoice',r)} onDelete={id => remove('invoice',id)} query={query} setQuery={setQuery}/>}
+        {page === 'Invoices' && <Invoices invoices={filtered(invoices)} onAdd={() => openCreate('invoice')} onEdit={r => openEdit('invoice',r)} onDelete={id => remove('invoice',id)} onApprove={id => updateInvoiceStatus(id, 'Đã thanh toán')} query={query} setQuery={setQuery}/>}
         {page === 'Issues' && <IssuesPage issues={filtered(issues)} allIssues={issues} onStatusChange={updateIssueStatus} onDelete={id => remove('issue', id)} query={query} setQuery={setQuery}/>}
         {page === 'Users' && <UsersPage users={filtered(users)} onAdd={() => openCreate('user')} onEdit={r => openEdit('user',r)} onDelete={id => remove('user',id)} query={query} setQuery={setQuery}/>}
       </section>
@@ -157,6 +192,78 @@ function App() {
     {modal && <Modal type={modal} editing={editing} users={users} rooms={rooms} contracts={contracts} onClose={() => setModal(null)} onSave={data => save(modal,data)}/>}
     {toast && <div className="toast"><CheckCircle2 size={18}/>{toast}</div>}
   </div>;
+}
+
+// ----------------- COMPONENT: POPUP MÃ QR THANH TOÁN (VIETQR ĐỘNG) -----------------
+function PaymentModal({ invoice, onClose, onConfirmPaid }) {
+  if (!invoice) return null;
+
+  const BANK_ID = 'MB'; // Ngân hàng Quân đội MB Bank
+  const ACCOUNT_NO = '0987654321';
+  const ACCOUNT_NAME = 'CHU TRO ROOMLY';
+  const transferContent = `${invoice.room} THANH TOAN T${invoice.month}${invoice.year}`;
+
+  const qrUrl = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-compact2.png?amount=${invoice.total_amount}&addInfo=${encodeURIComponent(
+    transferContent
+  )}&accountName=${encodeURIComponent(ACCOUNT_NAME)}`;
+
+  return (
+    <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal" style={{ maxWidth: '420px' }}>
+        <div className="modal-head">
+          <div>
+            <span className="eyebrow">VIETQR PAYMENT</span>
+            <h2>Thanh toán tháng {invoice.month}/{invoice.year}</h2>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose}><X size={19} /></button>
+        </div>
+
+        <div className="modal-body" style={{ textAlign: 'center' }}>
+          <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 14px' }}>
+            Mở ứng dụng ngân hàng và quét mã QR bên dưới để thanh toán tự động
+          </p>
+
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'inline-block', marginBottom: '16px' }}>
+            <img
+              src={qrUrl}
+              alt="Mã QR thanh toán VietQR"
+              style={{ width: '210px', height: '210px', borderRadius: '10px', display: 'block' }}
+            />
+          </div>
+
+          <div style={{ background: '#f8fafc', padding: '14px 16px', borderRadius: '12px', border: '1px solid #e2e8f0', textAlign: 'left', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: '#64748b' }}>Phòng thanh toán:</span>
+              <b>{invoice.room} ({invoice.tenant})</b>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: '#64748b' }}>Số tiền cần chuyển:</span>
+              <b style={{ color: '#4f46e5', fontSize: '15px' }}>{money(invoice.total_amount)}</b>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: '#64748b' }}>Nội dung CK:</span>
+              <b>{transferContent}</b>
+            </div>
+          </div>
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn btn-light" onClick={onClose}>Đóng</button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ background: '#16a34a' }}
+            onClick={() => {
+              onConfirmPaid(invoice.id);
+              onClose();
+            }}
+          >
+            <CheckCircle2 size={17} /> Tôi đã chuyển khoản xong
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ----------------- COMPONENT: MÀN HÌNH ĐĂNG NHẬP -----------------
@@ -244,11 +351,11 @@ function Login({ onLogin, users }) {
   );
 }
 
-// ----------------- COMPONENT: CỔNG THÔNG TIN NGƯỜI THUÊ (ĐỒNG BỘ STYLE ADMIN) -----------------
-function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAddIssue, toast, notify }) {
+// ----------------- COMPONENT: CỔNG THÔNG TIN NGƯỜI THUÊ -----------------
+function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAddIssue, onPayInvoice, toast, notify }) {
   const [tenantPage, setTenantPage] = useState('Overview');
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [showQR, setShowQR] = useState(false);
+  const [payingInvoice, setPayingInvoice] = useState(null);
   const [issueText, setIssueText] = useState('');
 
   const myContracts = contracts.filter(c => c.tenant === user.full_name);
@@ -257,11 +364,12 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
   const myInvoices = invoices.filter(i => i.tenant === user.full_name);
   const myIssues = issues.filter(i => i.tenant === user.full_name);
 
-  const latestInvoice = myInvoices[0] || {
+  const latestInvoice = myInvoices.find(i => i.status !== 'Đã thanh toán') || myInvoices[0] || {
     id: 1,
-    month: 10,
+    month: 11,
     year: 2026,
     room: activeContract?.room || 'P101',
+    tenant: user.full_name,
     room_price: myRoom?.price || 3000000,
     electricity_cost: 450000,
     water_cost: 120000,
@@ -270,6 +378,7 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
     status: 'Chưa thanh toán'
   };
   const isPaid = latestInvoice.status === 'Đã thanh toán';
+  const isPending = latestInvoice.status === 'Chờ xác nhận';
   const unpaidCount = myInvoices.filter(i => i.status === 'Chưa thanh toán').length;
   const initials = user.full_name.split(' ').slice(-1)[0][0];
 
@@ -302,7 +411,6 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
 
   return (
     <div className="app-shell">
-      {/* Sidebar giống hệt Admin */}
       <aside className={`sidebar ${mobileOpen ? 'show' : ''}`}>
         <div className="brand">
           <div className="brand-mark"><Building2 size={21} /></div>
@@ -355,7 +463,6 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
       {mobileOpen && <div className="scrim" onClick={() => setMobileOpen(false)} />}
 
       <main className="main-area">
-        {/* Topbar giống hệt Admin */}
         <header className="topbar">
           <button className="hamburger" onClick={() => setMobileOpen(true)}><Menu /></button>
           <div className="breadcrumb">Tenant Portal <span>/</span> <b>{pageTitle}</b></div>
@@ -375,9 +482,15 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
                 title="Tổng quan"
                 description="Theo dõi thông tin phòng ở, hóa đơn hàng tháng và các yêu cầu hỗ trợ của bạn."
                 action={
-                  <button className="btn btn-primary" onClick={() => setTenantPage('MyInvoices')}>
-                    <CreditCard size={17} /> Thanh toán hóa đơn
-                  </button>
+                  !isPaid && !isPending ? (
+                    <button className="btn btn-primary" onClick={() => setPayingInvoice(latestInvoice)}>
+                      <CreditCard size={17} /> Thanh toán hóa đơn
+                    </button>
+                  ) : (
+                    <button className="btn btn-light" onClick={() => setTenantPage('MyInvoices')}>
+                      <Receipt size={17} /> Lịch sử hóa đơn
+                    </button>
+                  )
                 }
               />
 
@@ -438,19 +551,15 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
                       <span style={{ color: '#4f46e5' }}>{money(latestInvoice.total_amount)}</span>
                     </div>
 
-                    {!isPaid && (
-                      <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: '6px' }} onClick={() => setShowQR(!showQR)}>
-                        <QrCode size={17} /> {showQR ? 'Ẩn mã QR thanh toán' : 'Thanh toán chuyển khoản (QR)'}
+                    {!isPaid && !isPending && (
+                      <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: '6px' }} onClick={() => setPayingInvoice(latestInvoice)}>
+                        <QrCode size={17} /> Thanh toán chuyển khoản (VietQR)
                       </button>
                     )}
 
-                    {showQR && !isPaid && (
-                      <div style={{ padding: '14px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
-                        <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 8px' }}>Quét mã QR bằng ứng dụng ngân hàng</p>
-                        <div style={{ width: '110px', height: '110px', margin: '0 auto 8px', background: 'white', border: '1px solid #cbd5e1', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', color: '#94a3b8' }}>
-                          [QR VietQR]
-                        </div>
-                        <b style={{ fontSize: '12px' }}>Nội dung: {latestInvoice.room} THANH TOAN T{latestInvoice.month}</b>
+                    {isPending && (
+                      <div style={{ padding: '12px', background: '#fffbeb', borderRadius: '10px', border: '1px solid #fde68a', textAlign: 'center', fontSize: '13px', color: '#b45309', fontWeight: 600 }}>
+                        ⏳ Bạn đã xác nhận chuyển khoản. Đang chờ Ban quản lý duyệt.
                       </div>
                     )}
                   </div>
@@ -564,24 +673,13 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
                 title="Hóa đơn của tôi"
                 description="Xem chi tiết từng khoản điện, nước, tiền phòng và thanh toán hàng tháng."
                 action={
-                  !isPaid && (
-                    <button className="btn btn-primary" onClick={() => setShowQR(!showQR)}>
-                      <QrCode size={17} /> {showQR ? 'Ẩn mã QR' : 'Thanh toán QR'}
+                  !isPaid && !isPending && (
+                    <button className="btn btn-primary" onClick={() => setPayingInvoice(latestInvoice)}>
+                      <QrCode size={17} /> Thanh toán QR kỳ mới nhất
                     </button>
                   )
                 }
               />
-
-              {showQR && !isPaid && (
-                <div className="panel" style={{ marginBottom: '20px', textAlign: 'center' }}>
-                  <h3 style={{ margin: '0 0 6px' }}>Chuyển khoản thanh toán kỳ tháng {latestInvoice.month}/{latestInvoice.year}</h3>
-                  <p style={{ color: '#64748b', fontSize: '13px', margin: '0 0 12px' }}>Quét mã QR bên dưới bằng ứng dụng ngân hàng của bạn</p>
-                  <div style={{ width: '140px', height: '140px', margin: '0 auto 10px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', color: '#64748b' }}>
-                    [QR VietQR]
-                  </div>
-                  <b>Số tiền: {money(latestInvoice.total_amount)} · Nội dung: {latestInvoice.room} THANH TOAN T{latestInvoice.month}</b>
-                </div>
-              )}
 
               <div className="panel table-panel">
                 <div className="panel-head">
@@ -599,6 +697,7 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
                         <th>PHÍ KHÁC</th>
                         <th>TỔNG CỘNG</th>
                         <th>TRẠNG THÁI</th>
+                        <th>THANH TOÁN</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -612,6 +711,19 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
                           <td>{money(i.other_fees)}</td>
                           <td className="amount">{money(i.total_amount)}</td>
                           <td><Status value={i.status} /></td>
+                          <td>
+                            {i.status === 'Chưa thanh toán' ? (
+                              <button
+                                className="btn btn-primary"
+                                style={{ padding: '6px 12px', fontSize: '12px' }}
+                                onClick={() => setPayingInvoice(i)}
+                              >
+                                <QrCode size={14} /> Quét QR
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: '12px', color: '#94a3b8' }}>—</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -682,6 +794,15 @@ function TenantPortal({ user, onLogout, invoices, contracts, rooms, issues, onAd
           )}
         </section>
       </main>
+
+      {payingInvoice && (
+        <PaymentModal
+          invoice={payingInvoice}
+          onClose={() => setPayingInvoice(null)}
+          onConfirmPaid={onPayInvoice}
+        />
+      )}
+
       {toast && <div className="toast"><CheckCircle2 size={18} />{toast}</div>}
     </div>
   );
@@ -715,22 +836,34 @@ function Toolbar({query,setQuery,placeholder,button,onAdd}) {
   return <div className="toolbar"><div className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={placeholder}/><kbd>⌘ K</kbd></div><button className="filter-btn" onClick={() => setQuery('')}><SlidersHorizontal size={16}/> Xóa lọc</button>{button && <button className="btn btn-primary" onClick={onAdd}><Plus size={17}/>{button}</button>}</div>;
 }
 function Status({value}) {
-  const cls = value?.includes('Đã thanh toán') || value?.includes('Còn trống') || value?.includes('Hoạt động') || value?.includes('Đã xử lý') || value?.includes('Đang hiệu lực') ? 'success' : value?.includes('Đang') || value?.includes('Chưa') ? 'warning' : value?.includes('Bảo trì') ? 'danger' : 'neutral';
+  const cls = value?.includes('Đã thanh toán') || value?.includes('Còn trống') || value?.includes('Hoạt động') || value?.includes('Đã xử lý') || value?.includes('Đang hiệu lực') ? 'success' : value?.includes('Đang') || value?.includes('Chưa') || value?.includes('Chờ') ? 'warning' : value?.includes('Bảo trì') ? 'danger' : 'neutral';
   return <span className={`status ${cls}`}><i/>{value}</span>;
 }
-function ActionMenu({onEdit,onDelete}) { return <div className="row-actions"><button title="Sửa" onClick={onEdit}><Pencil size={15}/></button><button title="Xóa" onClick={onDelete}><Trash2 size={15}/></button></div>; }
+function ActionMenu({onEdit,onDelete,onApprove}) {
+  return (
+    <div className="row-actions">
+      {onApprove && (
+        <button title="Xác nhận đã thu tiền" style={{ color: '#16a34a' }} onClick={onApprove}>
+          <Check size={15}/>
+        </button>
+      )}
+      <button title="Sửa" onClick={onEdit}><Pencil size={15}/></button>
+      <button title="Xóa" onClick={onDelete}><Trash2 size={15}/></button>
+    </div>
+  );
+}
 function Rooms({rooms,allRooms,onAdd,onEdit,onDelete,query,setQuery}) {
   return <><PageHeading eyebrow="PROPERTY" title="Quản lý phòng" description="Quản lý danh sách, tình trạng và thông tin các phòng cho thuê."/><div className="mini-stats"><div><span>Tổng số phòng</span><b>{allRooms.length}</b></div><div><span>Đang cho thuê</span><b>{allRooms.filter(r=>r.status==='Đang thuê').length}</b></div><div><span>Còn trống</span><b>{allRooms.filter(r=>r.status==='Còn trống').length}</b></div><div><span>Đang bảo trì</span><b>{allRooms.filter(r=>r.status==='Bảo trì').length}</b></div></div><Toolbar query={query} setQuery={setQuery} placeholder="Tìm theo số phòng, tên phòng..." button="Thêm phòng" onAdd={onAdd}/><div className="panel table-panel"><div className="panel-head"><div><h3>Danh sách phòng</h3><p>{rooms.length} phòng được tìm thấy</p></div><span className="table-note">Cập nhật theo dữ liệu hệ thống</span></div><div className="table-wrap"><table><thead><tr><th>PHÒNG</th><th>TẦNG</th><th>DIỆN TÍCH</th><th>GIÁ THUÊ / THÁNG</th><th>SỨC CHỨA</th><th>TRẠNG THÁI</th><th></th></tr></thead><tbody>{rooms.map(r=><tr key={r.id}><td><div className="room-cell"><div className="room-thumb" style={{ overflow: 'hidden' }}>{r.image ? <img src={r.image} alt={r.room_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <DoorOpen size={18}/>}</div><div><b>{r.room_number}</b><small>{r.room_name}</small></div></div></td><td>Tầng {r.floor}</td><td>{r.area} m²</td><td className="amount">{money(r.price)}</td><td>{r.max_occupancy} người</td><td><Status value={r.status}/></td><td><ActionMenu onEdit={()=>onEdit(r)} onDelete={()=>onDelete(r.id)}/></td></tr>)}</tbody></table>{rooms.length===0&&<Empty/>}</div></div></>;
 }
 function Contracts({contracts,users,rooms,onAdd,onEdit,onDelete,query,setQuery}) {
   return <><PageHeading eyebrow="LEASE MANAGEMENT" title="Quản lý hợp đồng" description="Theo dõi thông tin thuê phòng, thời hạn và tiền đặt cọc."/><Toolbar query={query} setQuery={setQuery} placeholder="Tìm theo người thuê, số phòng..." button="Tạo hợp đồng" onAdd={onAdd}/><div className="panel table-panel"><div className="panel-head"><div><h3>Danh sách hợp đồng</h3><p>{contracts.length} hợp đồng trong hệ thống</p></div></div><div className="table-wrap"><table><thead><tr><th>MÃ HĐ</th><th>NGƯỜI THUÊ</th><th>PHÒNG</th><th>NGÀY BẮT ĐẦU</th><th>NGÀY KẾT THÚC</th><th>TIỀN ĐẶT CỌC</th><th>TRẠNG THÁI</th><th></th></tr></thead><tbody>{contracts.map(c=><tr key={c.id}><td className="muted">#HD-{String(c.id).padStart(4,'0')}</td><td><b>{c.tenant}</b></td><td><span className="room-code">{c.room}</span></td><td>{date(c.start_date)}</td><td>{date(c.end_date)}</td><td className="amount">{money(c.deposit)}</td><td><Status value={c.status}/></td><td><ActionMenu onEdit={()=>onEdit(c)} onDelete={()=>onDelete(c.id)}/></td></tr>)}</tbody></table>{contracts.length===0&&<Empty/>}</div></div></>;
 }
-function InvoiceTable({invoices,compact=false,onEdit,onDelete}) {
- return <div className="table-wrap"><table><thead><tr><th>MÃ HÓA ĐƠN</th><th>PHÒNG / NGƯỜI THUÊ</th><th>KỲ THANH TOÁN</th><th>TỔNG TIỀN</th><th>TRẠNG THÁI</th>{!compact&&<th></th>}</tr></thead><tbody>{invoices.map(i=><tr key={i.id}><td className="muted">#INV-{String(i.id).padStart(4,'0')}</td><td><div><b>{i.room}</b><small className="sub-cell">{i.tenant}</small></div></td><td>Tháng {i.month}/{i.year}</td><td className="amount">{money(i.total_amount)}</td><td><Status value={i.status}/></td>{!compact&&<td><ActionMenu onEdit={()=>onEdit(i)} onDelete={()=>onDelete(i.id)}/></td>}</tr>)}</tbody></table>{invoices.length===0&&<Empty/>}</div>;
+function InvoiceTable({invoices,compact=false,onEdit,onDelete,onApprove}) {
+ return <div className="table-wrap"><table><thead><tr><th>MÃ HÓA ĐƠN</th><th>PHÒNG / NGƯỜI THUÊ</th><th>KỲ THANH TOÁN</th><th>TỔNG TIỀN</th><th>TRẠNG THÁI</th>{!compact&&<th></th>}</tr></thead><tbody>{invoices.map(i=><tr key={i.id}><td className="muted">#INV-{String(i.id).padStart(4,'0')}</td><td><div><b>{i.room}</b><small className="sub-cell">{i.tenant}</small></div></td><td>Tháng {i.month}/{i.year}</td><td className="amount">{money(i.total_amount)}</td><td><Status value={i.status}/></td>{!compact&&<td><ActionMenu onApprove={i.status !== 'Đã thanh toán' && onApprove ? () => onApprove(i.id) : null} onEdit={()=>onEdit(i)} onDelete={()=>onDelete(i.id)}/></td>}</tr>)}</tbody></table>{invoices.length===0&&<Empty/>}</div>;
 }
-function Invoices({invoices,onAdd,onEdit,onDelete,query,setQuery}) {
+function Invoices({invoices,onAdd,onEdit,onDelete,onApprove,query,setQuery}) {
  const total = invoices.reduce((s,i)=>s+i.total_amount,0);
- return <><PageHeading eyebrow="BILLING" title="Quản lý hóa đơn" description="Theo dõi chi phí hàng tháng và tình trạng thanh toán của người thuê."/><div className="mini-stats"><div><span>Tổng hóa đơn đang hiển thị</span><b>{invoices.length}</b></div><div><span>Tổng giá trị</span><b>{money(total)}</b></div><div><span>Đã thanh toán</span><b>{invoices.filter(i=>i.status==='Đã thanh toán').length}</b></div><div><span>Chưa thanh toán</span><b>{invoices.filter(i=>i.status==='Chưa thanh toán').length}</b></div></div><Toolbar query={query} setQuery={setQuery} placeholder="Tìm theo mã, phòng, người thuê..." button="Tạo hóa đơn" onAdd={onAdd}/><div className="panel table-panel"><div className="panel-head"><div><h3>Danh sách hóa đơn</h3><p>{invoices.length} hóa đơn được tìm thấy</p></div></div><InvoiceTable invoices={invoices} onEdit={onEdit} onDelete={onDelete}/></div></>;
+ return <><PageHeading eyebrow="BILLING" title="Quản lý hóa đơn" description="Theo dõi chi phí hàng tháng và tình trạng thanh toán của người thuê."/><div className="mini-stats"><div><span>Tổng hóa đơn đang hiển thị</span><b>{invoices.length}</b></div><div><span>Tổng giá trị</span><b>{money(total)}</b></div><div><span>Đã thanh toán</span><b>{invoices.filter(i=>i.status==='Đã thanh toán').length}</b></div><div><span>Chưa thanh toán</span><b>{invoices.filter(i=>i.status!=='Đã thanh toán').length}</b></div></div><Toolbar query={query} setQuery={setQuery} placeholder="Tìm theo mã, phòng, người thuê..." button="Tạo hóa đơn" onAdd={onAdd}/><div className="panel table-panel"><div className="panel-head"><div><h3>Danh sách hóa đơn</h3><p>{invoices.length} hóa đơn được tìm thấy</p></div></div><InvoiceTable invoices={invoices} onApprove={onApprove} onEdit={onEdit} onDelete={onDelete}/></div></>;
 }
 function IssuesPage({issues,allIssues,onStatusChange,onDelete,query,setQuery}) {
   return <>
@@ -832,7 +965,7 @@ function Modal({type,editing,users,rooms,contracts,onClose,onSave}) {
  </>}
  {type==='user'&&<div className="form-grid">{field('Họ và tên','full_name')}{field('Tên đăng nhập','username')}{field('Email','email',{type:'email'})}{field('Số điện thoại','phone_number')}{field('Vai trò','role',{options:['Người thuê','Admin'].map(x=>({value:x,label:x}))})}{field('Trạng thái','status',{options:['Hoạt động','Tạm khóa'].map(x=>({value:x,label:x}))})}</div>}
  {type==='contract'&&<div className="form-grid">{field('Người thuê','user_id',{options:users.map(u=>({value:u.id,label:u.full_name}))})}{field('Phòng','room_id',{options:rooms.map(r=>({value:r.id,label:`${r.room_number} - ${r.room_name}`}))})}{field('Ngày bắt đầu','start_date',{type:'date'})}{field('Ngày kết thúc','end_date',{type:'date'})}{field('Tiền đặt cọc (VNĐ)','deposit',{type:'number'})}{field('Trạng thái','status',{options:['Đang hiệu lực','Đã kết thúc','Đã hủy'].map(x=>({value:x,label:x}))})}</div>}
- {type==='invoice'&&<><div className="form-grid">{field('Hợp đồng','contract_id',{options:contracts.map(c=>({value:c.id,label:`${c.room} - ${c.tenant}`}))})}{field('Tháng','month',{type:'number',min:1})}{field('Năm','year',{type:'number'})}{field('Tiền phòng (VNĐ)','room_price',{type:'number'})}{field('Tiền điện (VNĐ)','electricity_cost',{type:'number'})}{field('Tiền nước (VNĐ)','water_cost',{type:'number'})}{field('Chi phí khác (VNĐ)','other_fees',{type:'number'})}{field('Trạng thái','status',{options:['Chưa thanh toán','Đã thanh toán'].map(x=>({value:x,label:x}))})}</div><div className="total-preview"><span>Tổng tiền dự kiến</span><b>{money(total)}</b></div></>}
+ {type==='invoice'&&<><div className="form-grid">{field('Hợp đồng','contract_id',{options:contracts.map(c=>({value:c.id,label:`${c.room} - ${c.tenant}`}))})}{field('Tháng','month',{type:'number',min:1})}{field('Năm','year',{type:'number'})}{field('Tiền phòng (VNĐ)','room_price',{type:'number'})}{field('Tiền điện (VNĐ)','electricity_cost',{type:'number'})}{field('Tiền nước (VNĐ)','water_cost',{type:'number'})}{field('Chi phí khác (VNĐ)','other_fees',{type:'number'})}{field('Trạng thái','status',{options:['Chưa thanh toán','Chờ xác nhận','Đã thanh toán'].map(x=>({value:x,label:x}))})}</div><div className="total-preview"><span>Tổng tiền dự kiến</span><b>{money(total)}</b></div></>}
  </div><div className="modal-footer"><button type="button" className="btn btn-light" onClick={onClose}>Hủy</button><button className="btn btn-primary" type="submit">{editing?'Lưu thay đổi':'Lưu dữ liệu'}</button></div></form></div>;
 }
 
